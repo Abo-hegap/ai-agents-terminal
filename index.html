@@ -49,6 +49,7 @@ form#f{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)
   <section class="pane" id="p-set">
     <p class="note">المفاتيح بتتحفظ في متصفح جهازك بس، ومبتتبعتش لأي سيرفر غير المزود نفسه. استخدم مفاتيح مجانية، ومتفتحش الصفحة دي على جهاز مش بتاعك.</p>
     <h3>مفاتيح المزودين (مجانية)</h3>
+    <label>Claude API key (مدفوع، اختياري) <input id="k-anthropic" type="password" autocomplete="off"></label>
     <label>Gemini API key <input id="k-gemini" type="password" autocomplete="off"></label>
     <label>Groq API key <input id="k-groq" type="password" autocomplete="off"></label>
     <label>OpenRouter API key <input id="k-openrouter" type="password" autocomplete="off"></label>
@@ -56,6 +57,7 @@ form#f{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)
     <label>GitHub token (صلاحية repo فقط) <input id="gh-token" type="password" autocomplete="off"></label>
     <label>المستودع (owner/name) <input id="gh-repo" placeholder="Abo-hegap/ai-agents-terminal"></label>
     <h3>الموديلات (غيّرها لو موديل مجاني اتغير)</h3>
+    <label>Claude <input id="m-anthropic"></label>
     <label>Gemini <input id="m-gemini"></label>
     <label>Groq <input id="m-groq"></label>
     <label>OpenRouter <input id="m-openrouter"></label>
@@ -69,10 +71,11 @@ form#f{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)
 </form>
 <script>
 const PROV={
+  anthropic:{url:"https://api.anthropic.com/v1/messages",model:"claude-sonnet-5-5"},
   gemini:{url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:"gemini-4-hydrogen"},
   groq:{url:"https://api.groq.com/openai/v1/chat/completions",model:"openai/gpt-oss-120b"},
   openrouter:{url:"https://openrouter.ai/api/v1/chat/completions",model:"openrouter/free"}};
-const ROLES={boss:["gemini","groq","openrouter"],secretary:["groq","openrouter","gemini"],dev:["gemini","openrouter","groq"]};
+const ROLES={boss:["anthropic","gemini","groq","openrouter"],secretary:["groq","openrouter","gemini"],dev:["gemini","openrouter","groq"]};
 const SYS={
   boss:"You are the Boss agent. Split the user's request into work for two assistants. Reply with ONLY valid JSON: {\"secretary\":\"<writing/planning task>\",\"dev\":\"<coding task>\"}. Answer in the user's language.",
   secretary:"You are the Secretary agent: you write project descriptions, task lists and clear documents. Be concise and organized. Answer in the user's language.",
@@ -100,7 +103,7 @@ function emit(agent,kind,text){
   [own,all].forEach(p=>p&&(p.scrollTop=p.scrollHeight));if(agent!=="system")mark(agent);mark("all")}
 
 /* ---------- الإعدادات ---------- */
-const ids={"k-gemini":["keys","gemini"],"k-groq":["keys","groq"],"k-openrouter":["keys","openrouter"],"gh-token":["gh","token"],"gh-repo":["gh","repo"],
+const ids={"k-anthropic":["keys","anthropic"],"m-anthropic":["models","anthropic"],"k-gemini":["keys","gemini"],"k-groq":["keys","groq"],"k-openrouter":["keys","openrouter"],"gh-token":["gh","token"],"gh-repo":["gh","repo"],
   "m-gemini":["models","gemini"],"m-groq":["models","groq"],"m-openrouter":["models","openrouter"]};
 for(const [id,[g,k]] of Object.entries(ids)){const el=$("#"+id);el.value=(cfg[g]||{})[k]||(g==="models"?PROV[k].model:"")}
 $("#save").onclick=()=>{for(const [id,[g,k]] of Object.entries(ids)){cfg[g]=cfg[g]||{};cfg[g][k]=$("#"+id).value.trim()}
@@ -117,14 +120,17 @@ async function ask(role,prompt){
     const model=(cfg.models&&cfg.models[name])||PROV[name].model;
     emit(role,"start",name+" · "+model);let text="";
     try{
-      const res=await fetch(PROV[name].url,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+cfg.keys[name]},
+      const A=name==="anthropic";
+      const res=await fetch(PROV[name].url,A?{method:"POST",headers:{"Content-Type":"application/json","x-api-key":cfg.keys[name],"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+        body:JSON.stringify({model,max_tokens:4096,stream:true,system:SYS[role],messages:[{role:"user",content:prompt}]})}
+        :{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+cfg.keys[name]},
         body:JSON.stringify({model,stream:true,messages:[{role:"system",content:SYS[role]},{role:"user",content:prompt}]})});
       if(!res.ok)throw new Error("HTTP "+res.status);
       const rd=res.body.getReader(),dec=new TextDecoder();let buf="";
       for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
         const lines=buf.split("\n");buf=lines.pop();
         for(const l of lines){if(!l.startsWith("data:"))continue;const d=l.slice(5).trim();if(!d||d==="[DONE]")continue;
-          try{const t=JSON.parse(d).choices?.[0]?.delta?.content;if(t){text+=t;emit(role,"chunk",t)}}catch{}}}
+          try{const j=JSON.parse(d);const t=A?(j.type==="content_block_delta"?j.delta?.text:""):j.choices?.[0]?.delta?.content;if(t){text+=t;emit(role,"chunk",t)}}catch{}}}
       if(text)return text;throw new Error("رد فاضي");
     }catch(e){emit(role,"error",name+" فشل ("+e.message+"). بحوّل للي بعده...")}
   }
