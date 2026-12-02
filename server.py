@@ -100,10 +100,47 @@ def git(*args, auth=False):
     return (r.stdout + r.stderr).strip()
 
 
+def api_push(message):
+    """يرفع ملفات workspace/ على GitHub عن طريق الـ API (بيشتغل على أي استضافة)."""
+    import urllib.request, urllib.error
+    token, repo = os.getenv("GITHUB_TOKEN"), os.getenv("GITHUB_REPO")  # GITHUB_REPO=owner/name
+    if not (token and repo):
+        return "ضيف GITHUB_TOKEN و GITHUB_REPO (مثال: Abo-hegap/ai-agents-terminal) في الإعدادات."
+    def call(method, path, body=None):
+        req = urllib.request.Request(f"https://api.github.com/repos/{repo}/contents/{path}",
+            method=method, data=json.dumps(body).encode() if body else None,
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and method == "GET":
+                return None
+            raise
+    done = []
+    for p in sorted(WORKSPACE.rglob("*")):
+        if not p.is_file() or p.name == ".gitkeep":
+            continue
+        path = "workspace/" + str(p.relative_to(WORKSPACE)).replace(os.sep, "/")
+        body = {"message": message, "content": base64.b64encode(p.read_bytes()).decode()}
+        old = call("GET", path)
+        if old:
+            body["sha"] = old["sha"]
+        call("PUT", path, body)
+        done.append(path)
+    return "اترفع: " + ", ".join(done) if done else "مفيش ملفات في workspace لسه."
+
+
 async def push(send, message="update from agents"):
-    out = await asyncio.to_thread(git, "add", "-A")
-    out += await asyncio.to_thread(git, "commit", "-m", message)
-    out += "\n" + await asyncio.to_thread(git, "push", auth=True)
+    try:
+        if os.getenv("GITHUB_REPO"):
+            out = await asyncio.to_thread(api_push, message)
+        else:
+            out = await asyncio.to_thread(git, "add", "-A")
+            out += await asyncio.to_thread(git, "commit", "-m", message)
+            out += "\n" + await asyncio.to_thread(git, "push", auth=True)
+    except Exception as e:
+        out = f"فشل الرفع: {e}"
     await send("system", "info", out.strip())
 
 
