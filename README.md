@@ -1,3 +1,13 @@
+---
+title: Agents Terminal
+emoji: 🖥️
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Agents Terminal
 
 تاب terminal لإدارة عدة AI agents: بوص + سكرتير كتابة + سكرتير برمجة، مع failover تلقائي ورفع على GitHub.
