@@ -68,7 +68,7 @@ form#f{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)
 </main>
 <form id="f" autocomplete="off">
   <span class="prompt" aria-hidden="true">$</span>
-  <input id="in" placeholder="اكتب مهمة، أو /files أو /push أو /show اسم-الملف" aria-label="الأمر">
+  <input id="in" placeholder="مهمة قصيرة، أو /long مهمة طويلة، أو /resume /status /files /push" aria-label="الأمر">
   <span id="st"></span>
 </form>
 <script>
@@ -116,7 +116,7 @@ function status(){$("#st").textContent=Object.keys(ROLES).map(r=>r+":"+(chain(r)
 status();
 
 /* ---------- الاتصال بالمزودين ---------- */
-async function ask(role,prompt){
+async function ask(role,prompt,sys){
   const list=chain(role);
   if(!list.length){emit(role,"error","مفيش مفتاح للدور ده. ضيف مفتاح من تاب الإعدادات.");return""}
   for(const name of list){
@@ -125,9 +125,9 @@ async function ask(role,prompt){
     try{
       const A=name==="anthropic";
       const res=await fetch(PROV[name].url,A?{method:"POST",headers:{"Content-Type":"application/json","x-api-key":cfg.keys[name],"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-        body:JSON.stringify({model,max_tokens:4096,stream:true,system:SYS[role],messages:[{role:"user",content:prompt}]})}
+        body:JSON.stringify({model,max_tokens:4096,stream:true,system:(sys||SYS[role]),messages:[{role:"user",content:prompt}]})}
         :{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+cfg.keys[name]},
-        body:JSON.stringify({model,stream:true,messages:[{role:"system",content:SYS[role]},{role:"user",content:prompt}]})});
+        body:JSON.stringify({model,stream:true,messages:[{role:"system",content:(sys||SYS[role])},{role:"user",content:prompt}]})});
       if(!res.ok)throw new Error("HTTP "+res.status);
       const rd=res.body.getReader(),dec=new TextDecoder();let buf="";
       for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
@@ -156,6 +156,37 @@ async function push(){
       if(!r.ok)throw new Error(n+": HTTP "+r.status)}
     emit("system","info","اترفع: "+names.join(", "))}catch(e){emit("system","error","فشل الرفع: "+e.message)}}
 
+
+/* ---------- المهام الطويلة ---------- */
+const PLANSYS='You are the Boss planner. Split the goal into 3-10 sequential steps, each small enough for ONE answer. Reply with ONLY valid JSON: {"steps":[{"agent":"secretary or dev","task":"..."}]}. Write tasks in the user\'s language.';
+let job=load("job",null);
+const saveJob=()=>localStorage.setItem("job",JSON.stringify(job));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function withRetry(role,prompt,sys){
+  for(let t=0;t<4;t++){
+    const r=await ask(role,prompt,sys);if(r)return r;
+    if(t<3){emit("system","info","استنى 65 ثانية قبل المحاولة "+(t+2)+" من 4 (حد الدقيقة)...");await sleep(65000)}
+  }return""}
+async function runJob(){
+  while(job&&job.i<job.steps.length){
+    const st=job.steps[job.i],role=st.agent==="dev"?"dev":"secretary";
+    emit("boss","info",`خطوة ${job.i+1} من ${job.steps.length}: ${st.task}`);
+    const mem=job.done.map((d,k)=>`#${k+1}: ${d}`).join("\n");
+    const out=await withRetry(role,`الهدف العام: ${job.goal}\n\nملخص اللي اتعمل:\n${mem||"لسه ما اتعملش حاجة"}\n\nالخطوة الحالية: ${st.task}`);
+    if(!out){saveJob();emit("system","error",`وقفت عند الخطوة ${job.i+1}. غالبًا الحد اليومي المجاني خلص. اتحفظ تقدمك، اكتب /resume بعد شوية أو بكرة.`);return}
+    if(role==="dev"){const f=saveFiles(out);if(f.length)emit("dev","info","اتحفظت: "+f.join(", "))}
+    else{files[`docs/step-${job.i+1}.md`]=out;localStorage.setItem("files",JSON.stringify(files))}
+    job.done.push(out.replace(/\s+/g," ").slice(0,350));job.i++;saveJob()}
+  if(job){emit("boss","info","خلصت كل الخطوات. /files للملفات و /push للرفع.");job=null;localStorage.removeItem("job")}}
+async function startJob(goal){
+  emit("boss","info","بقسّم المهمة الطويلة...");
+  const raw=await withRetry("boss",goal,PLANSYS);let steps;
+  try{steps=JSON.parse(raw.match(/\{[\s\S]*\}/)[0]).steps.slice(0,10)}catch{}
+  if(!steps||!steps.length)return emit("system","error","معرفتش أقسّم المهمة. جرّب /long تاني بصياغة أوضح.");
+  job={goal,steps,i:0,done:[]};saveJob();
+  emit("boss","info","الخطة:\n"+steps.map((x,k)=>`${k+1}. [${x.agent}] ${x.task}`).join("\n"));
+  await runJob()}
+
 /* ---------- المهمة ---------- */
 async function runTask(text){
   emit("boss","info","بخطط المهمة...");
@@ -171,10 +202,16 @@ $("#f").onsubmit=async e=>{e.preventDefault();const i=$("#in"),v=i.value.trim();
   if(v==="/push")return push();
   if(v==="/files")return emit("system","info",Object.keys(files).join("\n")||"مفيش ملفات لسه");
   if(v.startsWith("/show ")){const n=v.slice(6).trim();return emit("system","info",files[n]??"الملف مش موجود")}
-  i.disabled=true;await runTask(v);i.disabled=false;i.focus()};
+  i.disabled=true;
+  if(v.startsWith("/long "))await startJob(v.slice(6).trim());
+  else if(v==="/resume"){if(job)await runJob();else emit("system","info","مفيش مهمة طويلة ناقصة.")}
+  else if(v==="/status")emit("system","info",job?`المهمة: ${job.goal}\nوصلت لخطوة ${job.i+1} من ${job.steps.length}`:"مفيش مهمة شغالة.");
+  else await runTask(v);
+  i.disabled=false;i.focus()};
 $("#in").onkeydown=e=>{const i=e.target;
   if(e.key==="ArrowUp"&&hi>0){i.value=hist[--hi];e.preventDefault()}
   if(e.key==="ArrowDown"&&hi<hist.length){i.value=hist[++hi]||"";e.preventDefault()}};
+if(job)emit("system","info","في مهمة طويلة ناقصة ("+job.i+" من "+job.steps.length+" خلصوا). اكتب /resume لتكملها.");
 if(!Object.keys(cfg.keys).some(k=>cfg.keys[k]))emit("system","info","ابدأ من تاب الإعدادات: ضيف مفتاح Gemini أو Groq (مجانيين)، وبعدها اكتب مهمتك.");
 </script>
 </body>
