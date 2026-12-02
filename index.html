@@ -4,36 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Agents Terminal</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{
-  --ink:#0f1b24; --panel:#16262f; --line:#2a3f4b; --text:#e8e4d8; --dim:#8fa3ad;
-  --boss:#7dd3c0; --sec:#f0b66b; --dev:#a9a2ff; --err:#ff8b8b; --sys:#8fa3ad;
-}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{background:var(--ink);color:var(--text);font:15px/1.7 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
-  display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+:root{--ink:#0f1b24;--panel:#16262f;--line:#2a3f4b;--text:#e8e4d8;--dim:#8fa3ad;--boss:#7dd3c0;--sec:#f0b66b;--dev:#a9a2ff;--err:#ff8b8b}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--text);font:15px/1.7 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 header{display:flex;align-items:center;gap:6px;padding:10px 14px 0;border-bottom:1px solid var(--line);overflow-x:auto}
 .title{color:var(--dim);margin-inline-end:auto;white-space:nowrap;font-size:13px}
 .tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);font:inherit;padding:8px 12px;cursor:pointer;white-space:nowrap}
-.tab:hover{color:var(--text)}
 .tab[aria-selected=true]{color:var(--text);border-color:var(--c,var(--text))}
 .tab.unread::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-inline-start:6px}
-.tab:focus-visible,#in:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.tab:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
 main{flex:1;min-height:0;position:relative}
-.pane{position:absolute;inset:0;overflow-y:auto;padding:14px 16px;display:none}
-.pane.on{display:block}
+.pane{position:absolute;inset:0;overflow-y:auto;padding:14px 16px;display:none}.pane.on{display:block}
 .blk{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .tag{display:block;font-size:12px;color:var(--c);margin-bottom:2px}
-.blk.err{color:var(--err)} .blk.info{color:var(--sys)}
-form{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 16px;background:var(--panel)}
+.blk.err{color:var(--err)}.blk.info{color:var(--dim)}
+form#f{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 16px;background:var(--panel)}
 .prompt{color:var(--boss)}
 #in{flex:1;background:none;border:0;color:var(--text);font:inherit;padding:6px 0;direction:auto}
-#in::placeholder{color:var(--dim)}
-#status{font-size:12px;color:var(--dim)}
-@media (prefers-reduced-motion:no-preference){.pane.on{animation:f .15s ease-out}@keyframes f{from{opacity:.6}}}
+#st{font-size:12px;color:var(--dim)}
+#p-set{max-width:560px}
+#p-set h3{margin:18px 0 6px;font-size:14px;font-weight:500;color:var(--dim)}
+#p-set label{display:block;font-size:13px;color:var(--dim);margin-top:10px}
+#p-set input{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);font:inherit;padding:8px 10px;border-radius:4px;direction:ltr}
+#p-set button{margin-top:16px;background:var(--boss);color:var(--ink);border:0;font:inherit;padding:8px 18px;border-radius:4px;cursor:pointer}
+.note{font-size:13px;color:var(--dim)}
 </style>
 </head>
 <body>
@@ -43,79 +39,133 @@ form{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);p
   <button class="tab" role="tab" data-p="boss" aria-selected="false" style="--c:var(--boss)">البوص</button>
   <button class="tab" role="tab" data-p="secretary" aria-selected="false" style="--c:var(--sec)">السكرتير</button>
   <button class="tab" role="tab" data-p="dev" aria-selected="false" style="--c:var(--dev)">المبرمج</button>
+  <button class="tab" role="tab" data-p="set" aria-selected="false" style="--c:var(--text)">الإعدادات</button>
 </header>
 <main>
   <section class="pane on" id="p-all"></section>
   <section class="pane" id="p-boss"></section>
   <section class="pane" id="p-secretary"></section>
   <section class="pane" id="p-dev"></section>
+  <section class="pane" id="p-set">
+    <p class="note">المفاتيح بتتحفظ في متصفح جهازك بس، ومبتتبعتش لأي سيرفر غير المزود نفسه. استخدم مفاتيح مجانية، ومتفتحش الصفحة دي على جهاز مش بتاعك.</p>
+    <h3>مفاتيح المزودين (مجانية)</h3>
+    <label>Gemini API key <input id="k-gemini" type="password" autocomplete="off"></label>
+    <label>Groq API key <input id="k-groq" type="password" autocomplete="off"></label>
+    <label>OpenRouter API key <input id="k-openrouter" type="password" autocomplete="off"></label>
+    <h3>رفع على GitHub (اختياري)</h3>
+    <label>GitHub token (صلاحية repo فقط) <input id="gh-token" type="password" autocomplete="off"></label>
+    <label>المستودع (owner/name) <input id="gh-repo" placeholder="Abo-hegap/ai-agents-terminal"></label>
+    <h3>الموديلات (غيّرها لو موديل مجاني اتغير)</h3>
+    <label>Gemini <input id="m-gemini"></label>
+    <label>Groq <input id="m-groq"></label>
+    <label>OpenRouter <input id="m-openrouter"></label>
+    <button id="save" type="button">حفظ</button> <span id="saved" class="note"></span>
+  </section>
 </main>
 <form id="f" autocomplete="off">
   <span class="prompt" aria-hidden="true">$</span>
-  <input id="in" placeholder="اكتب مهمة، أو /push لرفع التعديلات، أو /files" aria-label="الأمر" disabled>
-  <span id="status">يتصل...</span>
+  <input id="in" placeholder="اكتب مهمة، أو /files أو /push أو /show اسم-الملف" aria-label="الأمر">
+  <span id="st"></span>
 </form>
 <script>
-const COLORS={boss:"var(--boss)",secretary:"var(--sec)",dev:"var(--dev)",system:"var(--sys)"};
+const PROV={
+  gemini:{url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:"gemini-2.5-flash"},
+  groq:{url:"https://api.groq.com/openai/v1/chat/completions",model:"llama-3.3-70b-versatile"},
+  openrouter:{url:"https://openrouter.ai/api/v1/chat/completions",model:"deepseek/deepseek-chat-v3-0324:free"}};
+const ROLES={boss:["gemini","groq","openrouter"],secretary:["gemini","groq","openrouter"],dev:["openrouter","groq","gemini"]};
+const SYS={
+  boss:"You are the Boss agent. Split the user's request into work for two assistants. Reply with ONLY valid JSON: {\"secretary\":\"<writing/planning task>\",\"dev\":\"<coding task>\"}. Answer in the user's language.",
+  secretary:"You are the Secretary agent: you write project descriptions, task lists and clear documents. Be concise and organized. Answer in the user's language.",
+  dev:"You are the Developer agent. Write complete working code. For EVERY file use exactly:\n### FILE: relative/path.ext\n```lang\n<full file content>\n```\nThen add a 2-line summary."};
+const COLORS={boss:"var(--boss)",secretary:"var(--sec)",dev:"var(--dev)",system:"var(--dim)"};
 const NAMES={boss:"البوص",secretary:"السكرتير",dev:"المبرمج",system:"النظام"};
-const $=s=>document.querySelector(s), panes=n=>$("#p-"+n);
-const input=$("#in"), status=$("#status");
-let ws, current={}, history=[], hi=0, pw=sessionStorage.getItem("pw")||"";
+const $=s=>document.querySelector(s), pane=n=>$("#p-"+n);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};
+let cfg=load("cfg",{keys:{},models:{},gh:{}}), files=load("files",{}), current={}, hist=[], hi=0;
 
-function show(name){
-  document.querySelectorAll(".tab").forEach(t=>{
-    const on=t.dataset.p===name; t.setAttribute("aria-selected",on); if(on)t.classList.remove("unread");
-  });
-  document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id==="p-"+name));
-}
+/* ---------- واجهة ---------- */
+function show(n){document.querySelectorAll(".tab").forEach(t=>{const on=t.dataset.p===n;t.setAttribute("aria-selected",on);if(on)t.classList.remove("unread")});
+  document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id==="p-"+n))}
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>show(t.dataset.p));
-
-function block(pane,cls,tag,color){
-  const b=document.createElement("div"); b.className="blk "+cls; b.dir="auto";
+function block(p,cls,tag,color){const b=document.createElement("div");b.className="blk "+cls;b.dir="auto";
   if(tag){const s=document.createElement("span");s.className="tag";s.style.setProperty("--c",color);s.textContent=tag;b.append(s)}
-  const body=document.createElement("span"); b.append(body); pane.append(b); return body;
-}
-function scroll(p){p.scrollTop=p.scrollHeight}
-function mark(agent){
-  const t=document.querySelector(`.tab[data-p="${agent}"]`);
-  if(t&&t.getAttribute("aria-selected")!=="true")t.classList.add("unread");
-}
+  const body=document.createElement("span");b.append(body);p.append(b);return body}
+function mark(a){const t=document.querySelector(`.tab[data-p="${a}"]`);if(t&&t.getAttribute("aria-selected")!=="true")t.classList.add("unread")}
+function emit(agent,kind,text){
+  const own=pane(agent),all=pane("all"),c=COLORS[agent]||COLORS.system;
+  if(kind==="start"){const tag=NAMES[agent]+" · "+text;current[agent]=[own&&block(own,"",tag,c),block(all,"",tag,c)].filter(Boolean)}
+  else if(kind==="chunk")(current[agent]||[]).forEach(e=>e.textContent+=text);
+  else{(own?[own,all]:[all]).forEach(p=>block(p,kind,agent==="system"?null:NAMES[agent],c).textContent=text)}
+  [own,all].forEach(p=>p&&(p.scrollTop=p.scrollHeight));if(agent!=="system")mark(agent);mark("all")}
 
-function handle({agent,kind,text}){
-  const own=panes(agent), all=panes("all"), c=COLORS[agent]||COLORS.system;
-  if(kind==="start"){
-    current[agent]=[own&&block(own,"",NAMES[agent]+" · "+text,c), block(all,"",NAMES[agent]+" · "+text,c)].filter(Boolean);
-  }else if(kind==="chunk"){
-    (current[agent]||[]).forEach(el=>el.textContent+=text);
-  }else if(kind==="info"||kind==="error"){
-    if(own)block(own,kind,null); (own?[own,all]:[all]).forEach(p=>{
-      const el=block(p,kind,agent==="system"?null:NAMES[agent],c); el.textContent=text;});
+/* ---------- الإعدادات ---------- */
+const ids={"k-gemini":["keys","gemini"],"k-groq":["keys","groq"],"k-openrouter":["keys","openrouter"],"gh-token":["gh","token"],"gh-repo":["gh","repo"],
+  "m-gemini":["models","gemini"],"m-groq":["models","groq"],"m-openrouter":["models","openrouter"]};
+for(const [id,[g,k]] of Object.entries(ids)){const el=$("#"+id);el.value=(cfg[g]||{})[k]||(g==="models"?PROV[k].model:"")}
+$("#save").onclick=()=>{for(const [id,[g,k]] of Object.entries(ids)){cfg[g]=cfg[g]||{};cfg[g][k]=$("#"+id).value.trim()}
+  localStorage.setItem("cfg",JSON.stringify(cfg));$("#saved").textContent="اتحفظ.";setTimeout(()=>$("#saved").textContent="",2000);status()};
+const chain=r=>ROLES[r].filter(p=>cfg.keys[p]);
+function status(){$("#st").textContent=Object.keys(ROLES).map(r=>r+":"+(chain(r).join("/")||"—")).join("  ")}
+status();
+
+/* ---------- الاتصال بالمزودين ---------- */
+async function ask(role,prompt){
+  const list=chain(role);
+  if(!list.length){emit(role,"error","مفيش مفتاح للدور ده. ضيف مفتاح من تاب الإعدادات.");return""}
+  for(const name of list){
+    const model=(cfg.models&&cfg.models[name])||PROV[name].model;
+    emit(role,"start",name+" · "+model);let text="";
+    try{
+      const res=await fetch(PROV[name].url,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+cfg.keys[name]},
+        body:JSON.stringify({model,stream:true,messages:[{role:"system",content:SYS[role]},{role:"user",content:prompt}]})});
+      if(!res.ok)throw new Error("HTTP "+res.status);
+      const rd=res.body.getReader(),dec=new TextDecoder();let buf="";
+      for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+        const lines=buf.split("\n");buf=lines.pop();
+        for(const l of lines){if(!l.startsWith("data:"))continue;const d=l.slice(5).trim();if(!d||d==="[DONE]")continue;
+          try{const t=JSON.parse(d).choices?.[0]?.delta?.content;if(t){text+=t;emit(role,"chunk",t)}}catch{}}}
+      if(text)return text;throw new Error("رد فاضي");
+    }catch(e){emit(role,"error",name+" فشل ("+e.message+"). بحوّل للي بعده...")}
   }
-  [own,all].forEach(p=>p&&scroll(p)); if(agent!=="system")mark(agent); mark("all");
-}
+  emit(role,"error","كل المزودين فشلوا للدور ده.");return""}
 
-function connect(){
-  const proto=location.protocol==="https:"?"wss":"ws";
-  ws=new WebSocket(`${proto}://${location.host}/ws?pw=${encodeURIComponent(pw)}`);
-  ws.onopen=()=>{status.textContent="متصل";input.disabled=false;input.focus()};
-  ws.onmessage=e=>handle(JSON.parse(e.data));
-  ws.onclose=e=>{
-    input.disabled=true;
-    if(e.code===4401){pw=prompt("كلمة السر؟")||"";sessionStorage.setItem("pw",pw);return connect()}
-    status.textContent="انقطع. بحاول تاني...";setTimeout(connect,2000);
-  };
-}
-$("#f").onsubmit=e=>{
-  e.preventDefault(); const v=input.value.trim(); if(!v||ws.readyState!==1)return;
-  history.push(v); hi=history.length; input.value="";
-  const el=block(panes("all"),"",null); el.textContent="$ "+v; scroll(panes("all"));
-  ws.send(v);
-};
-input.onkeydown=e=>{
-  if(e.key==="ArrowUp"&&hi>0){input.value=history[--hi];e.preventDefault()}
-  if(e.key==="ArrowDown"&&hi<history.length){input.value=history[++hi]||"";e.preventDefault()}
-};
-connect();
+/* ---------- الملفات والرفع ---------- */
+function saveFiles(text){const out=[];
+  for(const m of text.matchAll(/### FILE:\s*(.+?)\s*\n```[\w+-]*\n([\s\S]*?)```/g)){
+    const p=m[1].replace(/\\/g,"/");if(p.startsWith("/")||p.split("/").includes("..")||p.length>150)continue;
+    files[p]=m[2];out.push(p)}
+  localStorage.setItem("files",JSON.stringify(files));return out}
+const b64=s=>{const b=new TextEncoder().encode(s);let r="";b.forEach(x=>r+=String.fromCharCode(x));return btoa(r)};
+async function push(){
+  const {token,repo}=cfg.gh||{};if(!token||!repo)return emit("system","error","ضيف GitHub token والمستودع من تاب الإعدادات.");
+  const names=Object.keys(files);if(!names.length)return emit("system","info","مفيش ملفات لسه.");
+  const H={Authorization:"Bearer "+token,Accept:"application/vnd.github+json"};
+  try{for(const n of names){const u=`https://api.github.com/repos/${repo}/contents/workspace/${n.split("/").map(encodeURIComponent).join("/")}`;
+      const g=await fetch(u,{headers:H});const sha=g.ok?(await g.json()).sha:undefined;
+      const r=await fetch(u,{method:"PUT",headers:H,body:JSON.stringify({message:"update from agents terminal",content:b64(files[n]),sha})});
+      if(!r.ok)throw new Error(n+": HTTP "+r.status)}
+    emit("system","info","اترفع: "+names.join(", "))}catch(e){emit("system","error","فشل الرفع: "+e.message)}}
+
+/* ---------- المهمة ---------- */
+async function runTask(text){
+  emit("boss","info","بخطط المهمة...");
+  const raw=await ask("boss",text);let plan;
+  try{plan=JSON.parse(raw.match(/\{[\s\S]*\}/)[0])}catch{plan={secretary:text,dev:text}}
+  const [,dev]=await Promise.all([ask("secretary",plan.secretary||text),ask("dev",plan.dev||text)]);
+  const saved=saveFiles(dev);
+  if(saved.length){emit("dev","info","اتحفظت الملفات: "+saved.join(", "));emit("system","info","اكتب /show اسم-الملف لعرضه، أو /push للرفع على GitHub.")}
+  emit("boss","info","خلصنا. الشغل موزع على تابات السكرتير والمبرمج.")}
+
+$("#f").onsubmit=async e=>{e.preventDefault();const i=$("#in"),v=i.value.trim();if(!v)return;
+  hist.push(v);hi=hist.length;i.value="";block(pane("all"),"",null).textContent="$ "+v;
+  if(v==="/push")return push();
+  if(v==="/files")return emit("system","info",Object.keys(files).join("\n")||"مفيش ملفات لسه");
+  if(v.startsWith("/show ")){const n=v.slice(6).trim();return emit("system","info",files[n]??"الملف مش موجود")}
+  i.disabled=true;await runTask(v);i.disabled=false;i.focus()};
+$("#in").onkeydown=e=>{const i=e.target;
+  if(e.key==="ArrowUp"&&hi>0){i.value=hist[--hi];e.preventDefault()}
+  if(e.key==="ArrowDown"&&hi<hist.length){i.value=hist[++hi]||"";e.preventDefault()}};
+if(!Object.keys(cfg.keys).some(k=>cfg.keys[k]))emit("system","info","ابدأ من تاب الإعدادات: ضيف مفتاح Gemini أو Groq (مجانيين)، وبعدها اكتب مهمتك.");
 </script>
 </body>
 </html>

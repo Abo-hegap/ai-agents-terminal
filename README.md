@@ -3,10 +3,11 @@ title: Agents Terminal
 emoji: 🖥️
 colorFrom: blue
 colorTo: green
-sdk: docker
-app_port: 7860
+sdk: static
+app_file: index.html
 pinned: false
 ---
+
 
 # Agents Terminal
 
@@ -30,3 +31,8 @@ uvicorn server:app --reload
 - المفاتيح في `.env` على السيرفر فقط (متترفعش).
 - السيرفر ما بينفذش أوامر shell، بيكتب ملفات جوه `workspace/` بس.
 - لو هتنشره على النت، حط `ACCESS_PASSWORD`.
+
+
+## نسختين
+- **الجذر (index.html):** نسخة ثابتة بتشتغل في المتصفح بس، مناسبة للتابلت وHugging Face Static.
+- **server/:** نسخة FastAPI كاملة (لو عندك استضافة بايثون).
