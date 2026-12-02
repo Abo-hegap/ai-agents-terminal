@@ -16,11 +16,11 @@ PROVIDERS = {
     "anthropic":  dict(env="ANTHROPIC_API_KEY",  url="https://api.anthropic.com/v1/",
                        model=os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")),
     "gemini":     dict(env="GEMINI_API_KEY",     url="https://generativelanguage.googleapis.com/v1beta/openai/",
-                       model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash")),
+                       model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")),
     "groq":       dict(env="GROQ_API_KEY",       url="https://api.groq.com/openai/v1",
-                       model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")),
+                       model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")),
     "openrouter": dict(env="OPENROUTER_API_KEY", url="https://openrouter.ai/api/v1",
-                       model=os.getenv("OPENROUTER_MODEL", "deepseek/deepseek-chat-v3-0324:free")),
+                       model=os.getenv("OPENROUTER_MODEL", "openrouter/free")),
     "deepseek":   dict(env="DEEPSEEK_API_KEY",   url="https://api.deepseek.com",
                        model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat")),
 }
@@ -28,8 +28,8 @@ PROVIDERS = {
 # ترتيب الأولوية لكل دور. لو الأول خلّص حده (أو وقع) بيروح للي بعده تلقائيًا.
 ROLES = {
     "boss":      ["anthropic", "gemini", "groq", "openrouter"],
-    "secretary": ["gemini", "groq", "openrouter"],
-    "dev":       ["deepseek", "openrouter", "groq", "gemini"],
+    "secretary": ["groq", "openrouter", "gemini"],
+    "dev":       ["gemini", "deepseek", "openrouter", "groq"],
 }
 
 SYSTEMS = {

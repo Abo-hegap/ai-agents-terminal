@@ -69,10 +69,10 @@ form#f{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)
 </form>
 <script>
 const PROV={
-  gemini:{url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:"gemini-2.5-flash"},
-  groq:{url:"https://api.groq.com/openai/v1/chat/completions",model:"llama-3.3-70b-versatile"},
-  openrouter:{url:"https://openrouter.ai/api/v1/chat/completions",model:"deepseek/deepseek-chat-v3-0324:free"}};
-const ROLES={boss:["gemini","groq","openrouter"],secretary:["gemini","groq","openrouter"],dev:["openrouter","groq","gemini"]};
+  gemini:{url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:"gemini-4-hydrogen"},
+  groq:{url:"https://api.groq.com/openai/v1/chat/completions",model:"openai/gpt-oss-120b"},
+  openrouter:{url:"https://openrouter.ai/api/v1/chat/completions",model:"openrouter/free"}};
+const ROLES={boss:["gemini","groq","openrouter"],secretary:["groq","openrouter","gemini"],dev:["gemini","openrouter","groq"]};
 const SYS={
   boss:"You are the Boss agent. Split the user's request into work for two assistants. Reply with ONLY valid JSON: {\"secretary\":\"<writing/planning task>\",\"dev\":\"<coding task>\"}. Answer in the user's language.",
   secretary:"You are the Secretary agent: you write project descriptions, task lists and clear documents. Be concise and organized. Answer in the user's language.",
@@ -81,7 +81,8 @@ const COLORS={boss:"var(--boss)",secretary:"var(--sec)",dev:"var(--dev)",system:
 const NAMES={boss:"البوص",secretary:"السكرتير",dev:"المبرمج",system:"النظام"};
 const $=s=>document.querySelector(s), pane=n=>$("#p-"+n);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};
-let cfg=load("cfg",{keys:{},models:{},gh:{}}), files=load("files",{}), current={}, hist=[], hi=0;
+let cfg=load("cfg",{keys:{},models:{},gh:{}});if(cfg.v!==2){cfg.models={};cfg.v=2;localStorage.setItem("cfg",JSON.stringify(cfg))}
+let  files=load("files",{}), current={}, hist=[], hi=0;
 
 /* ---------- واجهة ---------- */
 function show(n){document.querySelectorAll(".tab").forEach(t=>{const on=t.dataset.p===n;t.setAttribute("aria-selected",on);if(on)t.classList.remove("unread")});
