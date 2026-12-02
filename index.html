@@ -30,6 +30,12 @@ form#f{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)
 #p-set input{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);font:inherit;padding:8px 10px;border-radius:4px;direction:ltr}
 #p-set button{margin-top:16px;background:var(--boss);color:var(--ink);border:0;font:inherit;padding:8px 18px;border-radius:4px;cursor:pointer}
 .note{font-size:13px;color:var(--dim)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;width:min(640px,94vw);padding:16px;font:inherit}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog textarea{width:100%;min-height:120px;background:var(--ink);color:var(--text);border:1px solid var(--line);border-radius:4px;font:inherit;font-size:13px;padding:8px;direction:auto;margin:6px 0}
+dialog button{background:var(--boss);color:var(--ink);border:0;font:inherit;padding:8px 14px;border-radius:4px;cursor:pointer;margin-inline-end:8px}
+dialog button.ghost{background:none;color:var(--dim);border:1px solid var(--line)}
+#p-set label.chk{display:flex;gap:8px;align-items:center}#p-set label.chk input{width:auto}
 </style>
 </head>
 <body>
@@ -54,6 +60,8 @@ form#f{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)
     <label>Gemini API key <input id="k-gemini" type="password" autocomplete="off"></label>
     <label>Groq API key <input id="k-groq" type="password" autocomplete="off"></label>
     <label>OpenRouter API key <input id="k-openrouter" type="password" autocomplete="off"></label>
+    <h3>الشات اليدوي</h3>
+    <label class="chk"><input type="checkbox" id="manual"> استخدمه كاحتياطي لما المفاتيح تخلص أو تفشل (بتنسخ وتلصق بنفسك)</label>
     <h3>رفع على GitHub (اختياري)</h3>
     <label>GitHub token (صلاحية repo فقط) <input id="gh-token" type="password" autocomplete="off"></label>
     <label>المستودع (owner/name) <input id="gh-repo" placeholder="Abo-hegap/ai-agents-terminal"></label>
@@ -66,6 +74,14 @@ form#f{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)
     <button id="save" type="button">حفظ</button> <span id="saved" class="note"></span>
   </section>
 </main>
+<dialog id="man">
+  <div class="note" id="man-t"></div>
+  <textarea id="man-q" readonly></textarea>
+  <button type="button" id="man-copy">انسخ الطلب</button>
+  <div class="note" style="margin-top:10px">افتح أي شات مجاني، الصق الطلب، وبعدين الصق الرد هنا:</div>
+  <textarea id="man-a" placeholder="الصق رد الشات هنا"></textarea>
+  <button type="button" id="man-ok">كمّل</button><button type="button" id="man-no" class="ghost">إلغاء</button>
+</dialog>
 <form id="f" autocomplete="off">
   <span class="prompt" aria-hidden="true">$</span>
   <input id="in" placeholder="مهمة قصيرة، أو /long مهمة طويلة، أو /resume /status /files /push" aria-label="الأمر">
@@ -109,16 +125,33 @@ function emit(agent,kind,text){
 const ids={"k-deepseek":["keys","deepseek"],"m-deepseek":["models","deepseek"],"k-anthropic":["keys","anthropic"],"m-anthropic":["models","anthropic"],"k-gemini":["keys","gemini"],"k-groq":["keys","groq"],"k-openrouter":["keys","openrouter"],"gh-token":["gh","token"],"gh-repo":["gh","repo"],
   "m-gemini":["models","gemini"],"m-groq":["models","groq"],"m-openrouter":["models","openrouter"]};
 for(const [id,[g,k]] of Object.entries(ids)){const el=$("#"+id);el.value=(cfg[g]||{})[k]||(g==="models"?PROV[k].model:"")}
-$("#save").onclick=()=>{for(const [id,[g,k]] of Object.entries(ids)){cfg[g]=cfg[g]||{};cfg[g][k]=$("#"+id).value.trim()}
+$("#manual").checked=!!cfg.manual;
+$("#save").onclick=()=>{cfg.manual=$("#manual").checked;for(const [id,[g,k]] of Object.entries(ids)){cfg[g]=cfg[g]||{};cfg[g][k]=$("#"+id).value.trim()}
   localStorage.setItem("cfg",JSON.stringify(cfg));$("#saved").textContent="اتحفظ.";setTimeout(()=>$("#saved").textContent="",2000);status()};
 const chain=r=>ROLES[r].filter(p=>cfg.keys[p]);
 function status(){$("#st").textContent=Object.keys(ROLES).map(r=>r+":"+(chain(r).join("/")||"—")).join("  ")}
 status();
 
+
+/* ---------- الشات اليدوي ---------- */
+let manualCancelled=false;
+function manualAsk(role,prompt,sys){
+  return new Promise(res=>{
+    const d=$("#man"),q=$("#man-q"),a=$("#man-a");
+    q.value="التعليمات:\n"+(sys||SYS[role])+"\n\nالطلب:\n"+prompt;a.value="";
+    $("#man-t").textContent="شات يدوي لدور: "+NAMES[role];
+    emit(role,"start","شات يدوي");
+    const done=v=>{d.close();res(v)};
+    $("#man-copy").onclick=async()=>{try{await navigator.clipboard.writeText(q.value)}catch{q.select();document.execCommand("copy")}$("#man-copy").textContent="اتنسخ"};
+    $("#man-ok").onclick=()=>{const v=a.value.trim();if(!v)return;emit(role,"chunk",v);manualCancelled=false;done(v)};
+    $("#man-no").onclick=()=>{manualCancelled=true;done("")};
+    d.oncancel=e=>{e.preventDefault()};
+    $("#man-copy").textContent="انسخ الطلب";d.showModal()})}
+
 /* ---------- الاتصال بالمزودين ---------- */
 async function ask(role,prompt,sys){
   const list=chain(role);
-  if(!list.length){emit(role,"error","مفيش مفتاح للدور ده. ضيف مفتاح من تاب الإعدادات.");return""}
+  if(!list.length){if(cfg.manual)return manualAsk(role,prompt,sys);emit(role,"error","مفيش مفتاح للدور ده. ضيف مفتاح من تاب الإعدادات أو فعّل الشات اليدوي.");return""}
   for(const name of list){
     const model=(cfg.models&&cfg.models[name])||PROV[name].model;
     emit(role,"start",name+" · "+model);let text="";
@@ -137,7 +170,7 @@ async function ask(role,prompt,sys){
       if(text)return text;throw new Error("رد فاضي");
     }catch(e){emit(role,"error",name+" فشل ("+e.message+"). بحوّل للي بعده...")}
   }
-  emit(role,"error","كل المزودين فشلوا للدور ده.");return""}
+  emit(role,"error","كل المزودين فشلوا للدور ده.");if(cfg.manual)return manualAsk(role,prompt,sys);return""}
 
 /* ---------- الملفات والرفع ---------- */
 function saveFiles(text){const out=[];
@@ -164,7 +197,7 @@ const saveJob=()=>localStorage.setItem("job",JSON.stringify(job));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function withRetry(role,prompt,sys){
   for(let t=0;t<4;t++){
-    const r=await ask(role,prompt,sys);if(r)return r;
+    const r=await ask(role,prompt,sys);if(r)return r;if(manualCancelled){manualCancelled=false;return""}
     if(t<3){emit("system","info","استنى 65 ثانية قبل المحاولة "+(t+2)+" من 4 (حد الدقيقة)...");await sleep(65000)}
   }return""}
 async function runJob(){
