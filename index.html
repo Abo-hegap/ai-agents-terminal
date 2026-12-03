@@ -60,7 +60,10 @@ dialog button.ghost{background:none;color:var(--dim);border:1px solid var(--line
     <label>Gemini API key <input id="k-gemini" type="password" autocomplete="off"></label>
     <label>Groq API key <input id="k-groq" type="password" autocomplete="off"></label>
     <label>OpenRouter API key <input id="k-openrouter" type="password" autocomplete="off"></label>
-    <h3>الشات اليدوي</h3>
+    <h3>الشات اليدوي (نسخ ولصق)</h3>
+    <label class="chk"><input type="checkbox" id="rm-boss"> البوص دايمًا عن طريق شات DeepSeek</label>
+    <label class="chk"><input type="checkbox" id="rm-secretary"> السكرتير دايمًا عن طريق شات ChatGPT</label>
+    <label class="chk"><input type="checkbox" id="rm-dev"> المبرمج دايمًا عن طريق شات DeepSeek</label>
     <label class="chk"><input type="checkbox" id="manual"> استخدمه كاحتياطي لما المفاتيح تخلص أو تفشل (بتنسخ وتلصق بنفسك)</label>
     <h3>رفع على GitHub (اختياري)</h3>
     <label>GitHub token (صلاحية repo فقط) <input id="gh-token" type="password" autocomplete="off"></label>
@@ -77,7 +80,7 @@ dialog button.ghost{background:none;color:var(--dim);border:1px solid var(--line
 <dialog id="man">
   <div class="note" id="man-t"></div>
   <textarea id="man-q" readonly></textarea>
-  <button type="button" id="man-copy">انسخ الطلب</button>
+  <button type="button" id="man-copy">انسخ الطلب</button><a id="man-link" target="_blank" rel="noopener" style="color:var(--boss);margin-inline-end:12px"></a>
   <div class="note" style="margin-top:10px">افتح أي شات مجاني، الصق الطلب، وبعدين الصق الرد هنا:</div>
   <textarea id="man-a" placeholder="الصق رد الشات هنا"></textarea>
   <button type="button" id="man-ok">كمّل</button><button type="button" id="man-no" class="ghost">إلغاء</button>
@@ -125,8 +128,8 @@ function emit(agent,kind,text){
 const ids={"k-deepseek":["keys","deepseek"],"m-deepseek":["models","deepseek"],"k-anthropic":["keys","anthropic"],"m-anthropic":["models","anthropic"],"k-gemini":["keys","gemini"],"k-groq":["keys","groq"],"k-openrouter":["keys","openrouter"],"gh-token":["gh","token"],"gh-repo":["gh","repo"],
   "m-gemini":["models","gemini"],"m-groq":["models","groq"],"m-openrouter":["models","openrouter"]};
 for(const [id,[g,k]] of Object.entries(ids)){const el=$("#"+id);el.value=(cfg[g]||{})[k]||(g==="models"?PROV[k].model:"")}
-$("#manual").checked=!!cfg.manual;
-$("#save").onclick=()=>{cfg.manual=$("#manual").checked;for(const [id,[g,k]] of Object.entries(ids)){cfg[g]=cfg[g]||{};cfg[g][k]=$("#"+id).value.trim()}
+$("#manual").checked=!!cfg.manual;cfg.roleManual=cfg.roleManual||{};["boss","secretary","dev"].forEach(r=>$("#rm-"+r).checked=!!cfg.roleManual[r]);
+$("#save").onclick=()=>{cfg.manual=$("#manual").checked;cfg.roleManual={};["boss","secretary","dev"].forEach(r=>cfg.roleManual[r]=$("#rm-"+r).checked);for(const [id,[g,k]] of Object.entries(ids)){cfg[g]=cfg[g]||{};cfg[g][k]=$("#"+id).value.trim()}
   localStorage.setItem("cfg",JSON.stringify(cfg));$("#saved").textContent="اتحفظ.";setTimeout(()=>$("#saved").textContent="",2000);status()};
 const chain=r=>ROLES[r].filter(p=>cfg.keys[p]);
 function status(){$("#st").textContent=Object.keys(ROLES).map(r=>r+":"+(chain(r).join("/")||"—")).join("  ")}
@@ -135,11 +138,14 @@ status();
 
 /* ---------- الشات اليدوي ---------- */
 let manualCancelled=false;
-function manualAsk(role,prompt,sys){
+const CHATS={boss:["DeepSeek","https://chat.deepseek.com"],secretary:["ChatGPT","https://chatgpt.com"],dev:["DeepSeek","https://chat.deepseek.com"]};
+let manualQ=Promise.resolve();
+function manualAsk(role,prompt,sys){const p=manualQ.then(()=>manualOne(role,prompt,sys));manualQ=p.catch(()=>{});return p}
+function manualOne(role,prompt,sys){
   return new Promise(res=>{
     const d=$("#man"),q=$("#man-q"),a=$("#man-a");
     q.value="التعليمات:\n"+(sys||SYS[role])+"\n\nالطلب:\n"+prompt;a.value="";
-    $("#man-t").textContent="شات يدوي لدور: "+NAMES[role];
+    $("#man-t").textContent="شات يدوي لدور: "+NAMES[role];const L=$("#man-link");L.textContent="افتح "+CHATS[role][0];L.href=CHATS[role][1];
     emit(role,"start","شات يدوي");
     const done=v=>{d.close();res(v)};
     $("#man-copy").onclick=async()=>{try{await navigator.clipboard.writeText(q.value)}catch{q.select();document.execCommand("copy")}$("#man-copy").textContent="اتنسخ"};
@@ -150,6 +156,7 @@ function manualAsk(role,prompt,sys){
 
 /* ---------- الاتصال بالمزودين ---------- */
 async function ask(role,prompt,sys){
+  if(cfg.roleManual&&cfg.roleManual[role])return manualAsk(role,prompt,sys);
   const list=chain(role);
   if(!list.length){if(cfg.manual)return manualAsk(role,prompt,sys);emit(role,"error","مفيش مفتاح للدور ده. ضيف مفتاح من تاب الإعدادات أو فعّل الشات اليدوي.");return""}
   for(const name of list){
