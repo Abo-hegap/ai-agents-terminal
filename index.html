@@ -30,6 +30,11 @@ form#f{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line)
 #p-set input{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);font:inherit;padding:8px 10px;border-radius:4px;direction:ltr}
 #p-set button{margin-top:16px;background:var(--boss);color:var(--ink);border:0;font:inherit;padding:8px 18px;border-radius:4px;cursor:pointer}
 .note{font-size:13px;color:var(--dim)}
+ #p-board textarea{width:100%;min-height:42vh;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px;font:inherit;font-size:13px;padding:10px;direction:auto}
+#p-board .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+#p-board button{background:var(--boss);color:var(--ink);border:0;font:inherit;padding:8px 14px;border-radius:4px;cursor:pointer}
+#p-board button.ghost{background:none;color:var(--dim);border:1px solid var(--line)}
+#p-board input{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px;font:inherit;padding:7px 10px;width:130px}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;width:min(640px,94vw);padding:16px;font:inherit}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog textarea{width:100%;min-height:120px;background:var(--ink);color:var(--text);border:1px solid var(--line);border-radius:4px;font:inherit;font-size:13px;padding:8px;direction:auto;margin:6px 0}
@@ -45,6 +50,7 @@ dialog button.ghost{background:none;color:var(--dim);border:1px solid var(--line
   <button class="tab" role="tab" data-p="boss" aria-selected="false" style="--c:var(--boss)">البوص</button>
   <button class="tab" role="tab" data-p="secretary" aria-selected="false" style="--c:var(--sec)">السكرتير</button>
   <button class="tab" role="tab" data-p="dev" aria-selected="false" style="--c:var(--dev)">المبرمج</button>
+  <button class="tab" role="tab" data-p="board" aria-selected="false" style="--c:var(--text)">اللوحة</button>
   <button class="tab" role="tab" data-p="set" aria-selected="false" style="--c:var(--text)">الإعدادات</button>
 </header>
 <main>
@@ -52,6 +58,17 @@ dialog button.ghost{background:none;color:var(--dim);border:1px solid var(--line
   <section class="pane" id="p-boss"></section>
   <section class="pane" id="p-secretary"></section>
   <section class="pane" id="p-dev"></section>
+  <section class="pane" id="p-board">
+    <p class="note">لوحة مشتركة: كل agent بيشوفها قبل ما يرد، وبيضيف عليها. اكتب فيها هدف المشروع والقرارات المهمة، وتقدر تعدّلها بإيدك في أي وقت.</p>
+    <textarea id="board" placeholder="مثال: الهدف: موقع متجر. القرارات: React + Tailwind. المطلوب دلوقتي: صفحة المنتجات."></textarea>
+    <div class="row">
+      <button type="button" id="b-copy">انسخ اللوحة لأي شات</button>
+      <button type="button" id="b-clear" class="ghost">امسح اللوحة</button>
+    </div>
+    <p class="note">رديت في شات خارجي (Claude, ChatGPT, DeepSeek...)؟ الصق رده هنا وأنا أدمج المعلومات المهمة في اللوحة وأحفظ أي ملفات.</p>
+    <div class="row"><input id="b-who" value="شات" aria-label="اسم الشات"><button type="button" id="b-merge">ادمج الرد</button></div>
+    <textarea id="b-in" style="min-height:18vh" placeholder="الصق رد الشات هنا"></textarea>
+  </section>
   <section class="pane" id="p-set">
     <p class="note">المفاتيح بتتحفظ في متصفح جهازك بس، ومبتتبعتش لأي سيرفر غير المزود نفسه. استخدم مفاتيح مجانية، ومتفتحش الصفحة دي على جهاز مش بتاعك.</p>
     <h3>مفاتيح المزودين (مجانية)</h3>
@@ -154,8 +171,38 @@ function manualOne(role,prompt,sys){
     d.oncancel=e=>{e.preventDefault()};
     $("#man-copy").textContent="انسخ الطلب";d.showModal()})}
 
-/* ---------- الاتصال بالمزودين ---------- */
+
+/* ---------- اللوحة المشتركة ---------- */
+const BOARDSYS="\n\nAt the very end of your answer, if other agents need to know something, add a section starting with '### BOARD:' followed by 1-5 short lines (decisions, file names, open questions).";
+const getBoard=()=>$("#board").value.trim();
+function setBoard(v){v=v.trim();if(v.length>6000)v=v.slice(0,1500)+"\n...\n"+v.slice(-4500);$("#board").value=v;localStorage.setItem("board",v)}
+function absorb(who,text){
+  if(!text)return 0;
+  const parts=[...text.matchAll(/### BOARD:\s*([\s\S]*?)(?=\n###|\n```|$)/g)].map(m=>m[1].trim()).filter(Boolean);
+  if(parts.length)setBoard(getBoard()+"\n["+who+"] "+parts.join("\n"));
+  return parts.length}
 async function ask(role,prompt,sys){
+  const b=getBoard();
+  const p=b?`اللوحة المشتركة (معلومات بيشاركها كل الـ agents):\n${b}\n\n---\n${prompt}`:prompt;
+  const out=await askRaw(role,p,role==="boss"?sys:(sys||SYS[role])+BOARDSYS);
+  if(role!=="boss")absorb(NAMES[role]||role,out);
+  return out}
+$("#board").value=localStorage.getItem("board")||"";
+$("#board").oninput=()=>localStorage.setItem("board",$("#board").value);
+$("#b-clear").onclick=()=>{if(confirm("تمسح اللوحة؟"))setBoard("")};
+$("#b-copy").onclick=async()=>{
+  const t="أنا بشتغل على مشروع مع أكتر من AI. دي اللوحة المشتركة بالمعلومات الحالية:\n\n"+(getBoard()||"(فاضية لسه)")+
+    "\n\nلما ترد، في آخر ردك أضف قسم يبدأ بـ ### BOARD: فيه 1 إلى 5 سطور قصيرة بأي معلومة مهمة باقي الـ AI محتاجينها. وأي ملف اكتبه بالشكل:\n### FILE: path/name.ext\n```lang\n...\n```";
+  try{await navigator.clipboard.writeText(t);$("#b-copy").textContent="اتنسخت"}catch{$("#b-copy").textContent="النسخ فشل"}
+  setTimeout(()=>$("#b-copy").textContent="انسخ اللوحة لأي شات",1500)};
+$("#b-merge").onclick=()=>{
+  const t=$("#b-in").value.trim(),who=$("#b-who").value.trim()||"شات";if(!t)return;
+  const n=absorb(who,t);if(!n)setBoard(getBoard()+"\n["+who+"] "+t.replace(/\s+/g," ").slice(0,500));
+  const f=saveFiles(t);$("#b-in").value="";
+  emit("system","info",`اتدمج رد "${who}" في اللوحة`+(f.length?" وحفظت: "+f.join(", "):""))};
+
+/* ---------- الاتصال بالمزودين ---------- */
+async function askRaw(role,prompt,sys){
   if(cfg.roleManual&&cfg.roleManual[role])return manualAsk(role,prompt,sys);
   const list=chain(role);
   if(!list.length){if(cfg.manual)return manualAsk(role,prompt,sys);emit(role,"error","مفيش مفتاح للدور ده. ضيف مفتاح من تاب الإعدادات أو فعّل الشات اليدوي.");return""}
